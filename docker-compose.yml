@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: health-db
+    environment:
+      POSTGRES_USER: healthuser
+      POSTGRES_PASSWORD: healthpass
+      POSTGRES_DB: healthconnect
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - health-net
+
+  backend:
+    build: ./backend
+    container_name: health-backend
+    environment:
+      - DB_HOST=postgres
+      - DB_USER=healthuser
+      - DB_PASSWORD=healthpass
+      - DB_NAME=healthconnect
+      - JWT_SECRET=supersecreto
+      - DAILY_API_KEY=tu_api_key
+      - STRIPE_SECRET_KEY=tu_stripe_key
+    ports:
+      - "3001:3001"
+    depends_on:
+      - postgres
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    networks:
+      - health-net
+    command: npm run dev
+
+  frontend:
+    build: ./frontend
+    container_name: health-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - health-net
+    environment:
+      - VITE_API_URL=http://localhost:3001
+
+networks:
+  health-net:
+
+volumes:
+  pgdata:
